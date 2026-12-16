@@ -2,61 +2,46 @@
 #define	SERVO_H
 
 /* COMPROBACION DE MODO DEFUNCIONAMIENTO */
-#ifndef SERVO_DIRECT_POSITION
+#if !defined(SERVO_DIRECT_POSITION) && !defined(SERVO_INDIRECT_POSITION)
 #define SERVO_INDIRECT_POSITION
 #endif
 
 /* COMPROBACION DE SERVOS DECLARADOS */
-//1 servo
-#if NUM_SERVOS == 1
-#ifndef SERVO1_PIN
-#ERROR No se ha declarado el servo 1
-#endif
+#ifndef NUM_SERVOS
+#error "Hay que declarar NUM_SERVOS (de 1 a 4) antes de incluir servo.c"
 #endif
 
-//2 servos
-#if NUM_SERVOS == 2
-#ifndef SERVO1_PIN
-#ERROR No se ha declarado el servo 1
+#if (NUM_SERVOS < 1) || (NUM_SERVOS > 4)
+#error "NUM_SERVOS tiene que estar entre 1 y 4"
 #endif
 
-#ifndef SERVO2_PIN
-#ERROR No se ha declarado el servo 2
-#endif
-#endif
-
-//3 servos
-#if NUM_SERVOS == 3
-#ifndef SERVO1_PIN
-#ERROR No se ha declarado el servo 1
+#if !defined(SERVO1_PIN)
+#error "No se ha declarado el servo 1 (SERVO1_PIN)"
 #endif
 
-#ifndef SERVO2_PIN
-#ERROR No se ha declarado el servo 2
+#if (NUM_SERVOS >= 2) && !defined(SERVO2_PIN)
+#error "No se ha declarado el servo 2 (SERVO2_PIN)"
 #endif
 
-#ifndef SERVO3_PIN
-#ERROR No se ha declarado el servo 3
-#endif
-#endif
-
-//4 servos
-#if NUM_SERVOS == 4
-#ifndef SERVO1_PIN
-#ERROR No se ha declarado el servo 1
+#if (NUM_SERVOS >= 3) && !defined(SERVO3_PIN)
+#error "No se ha declarado el servo 3 (SERVO3_PIN)"
 #endif
 
-#ifndef SERVO2_PIN
-#ERROR No se ha declarado el servo 2
+#if (NUM_SERVOS >= 4) && !defined(SERVO4_PIN)
+#error "No se ha declarado el servo 4 (SERVO4_PIN)"
 #endif
 
-#ifndef SERVO3_PIN
-#ERROR No se ha declarado el servo 3
+//un pin declarado de mas leeria un servo que no existe en el array
+#if (NUM_SERVOS < 2) && defined(SERVO2_PIN)
+#error "SERVO2_PIN declarado pero NUM_SERVOS es menor que 2"
 #endif
 
-#ifndef SERVO4_PIN
-#ERROR No se ha declarado el servo 4
+#if (NUM_SERVOS < 3) && defined(SERVO3_PIN)
+#error "SERVO3_PIN declarado pero NUM_SERVOS es menor que 3"
 #endif
+
+#if (NUM_SERVOS < 4) && defined(SERVO4_PIN)
+#error "SERVO4_PIN declarado pero NUM_SERVOS es menor que 4"
 #endif
 
 /* --- CONSTANTES --- */
@@ -71,13 +56,6 @@
 
 #define MAX_SERVOS			4	//cuantos servos podemos manejar
 
-#if NUM_SERVOS > MAX_SERVOS
-#error "No se pueden controlar mas de 4 servos con esta libreria"
-#endif
-
-#define T_T1				5	//cada cuanto interrumpe Timer1 en mS
-#warning "Era 20, y se cambio por 5. COMPROBAR QUE NO GENERE PROBLEMAS. Se puede usar SERVO_REFRESH"
-#define SERVO_REFRESH		(T_T1 * 4)
 
 //velocidades
 #define SERVO_NUM_VEL		8
@@ -119,13 +97,13 @@
 #define SERVO_POS2			1700	//posicion2 por defecto
 #endif
 
-#define CERO_TIMER1			(65535 - (SERVO_PERIOD / MAX_SERVOS))	//para que reinicie cada 5mS
+//Timer1 desborda 65536 - CERO_TIMER1 ticks (de 1uS) despues de cargarlo: 5000uS por ranura
+#define CERO_TIMER1			(65536 - (SERVO_PERIOD / MAX_SERVOS))
 
-#define SERVO_MIN			(CERO_TIMER1 + SERVO_POS_MIN)	//posicion minima del servo con respecto al timer 1
-#define SERVO_MAX			(CERO_TIMER1 + SERVO_POS_MAX)	//posicion maxima del servo con respecto al timer 1
-
-#define SERVO_DEF1			(CERO_TIMER1 + SERVO_POS1)	//posicion 1 por defecto con respecto al timer 1
-#define SERVO_DEF2			(CERO_TIMER1 + SERVO_POS2)	//posicion 2 por defecto con respecto al timer 1
+//Entre leer Timer1 y volver a escribirlo en TIMER1_isr pasan unas 29 instrucciones
+//(CCS 5.118), y al escribirlo se pierde lo acumulado en el prescaler. Se compensa
+//con el equivalente a 32 instrucciones en ticks de Timer1: 4 a 32MHz, 32 a 4MHz.
+#define SERVO_T1_AJUSTE		(128000000 / getenv("CLOCK"))
 
 //Calculos ADC/POT -> Posicion servo
 #define RANGO_SERVOS		(signed int32)(SERVO_POS_MAX - SERVO_POS_MIN)
@@ -145,6 +123,10 @@
 #ifndef TIEMPO_ENERGY_SAVE
 #define TIEMPO_ENERGY_SAVE	1000	//mS que mantiene el servo en posicion despues de haber llegado
 #endif								//tiene que ser multiplo de 20, y max 5100mS
+
+#if (TIEMPO_ENERGY_SAVE < 20) || (TIEMPO_ENERGY_SAVE > 5100)
+#error "TIEMPO_ENERGY_SAVE tiene que estar entre 20 y 5100 mS"
+#endif
 
 #define VUELTAS_ENERGY_SAVE	(1000 * TIEMPO_ENERGY_SAVE / SERVO_PERIOD)
 /* ------------------ */
@@ -208,8 +190,6 @@ void Servo_Mover_Pot_Small(int num, int potVal);
 #ifdef SERVO_DIRECT_POSITION
 void Servo_Config(int num, long min, long max);
 #else
-#warning "Se cambio el orden de las variables de Servo_Config en la libreria, COMPROBAR!!"
-
 void Servo_Config(int num, long min, long max, int vel, short es);
 void Servo_Active(int num, short en);
 void Servo_Refresh_Pos(void);

@@ -27,7 +27,9 @@ Compañia: @ideaalab ( http://www.ideaalab.com )
 ## COMO CONFIGURAR LA LIBRERIA?
 
 ### Servos usados
-Hay que crear un define con la cantidad de servos a usar:
+Hay que crear un define con la cantidad de servos a usar (de 1 a 4). Si falta, o
+si se declara un `SERVOn_PIN` de mas o de menos, la compilacion da un error que
+lo explica:
 ```
 #define NUM_SERVOS	4
 ```
@@ -57,7 +59,7 @@ Esto hara que la señal salga invertida, y al pasar por el conversor de niveles 
 
 ### MIN y MAX del ancho de pulso
 Se puede configurar un minimo y un maximo GLOBAL en uS para el movimiento de los servos. Esto limita el movimiento de los servos dentro de ese rango.
-Los limites individuales de cada servo no podran ser mayores que los limites globales. Por defecto los min/max son 500 y 2500 respectivamente, si se quieren usar otros se pueden crear los siguientes define:
+Los limites individuales de cada servo deberian estar dentro de los limites globales (la libreria no lo comprueba). Por defecto los min/max son 500 y 2500 respectivamente, si se quieren usar otros se pueden crear los siguientes define:
 ```
 #define SERVO_POS_MIN		1000
 #define SERVO_POS_MAX		2000
@@ -131,12 +133,12 @@ Servo[num]
 
 ## FUNCIONES
 
-**Servo_init()**: inicializa la libreria
+**Servo_init()**: inicializa la libreria. Hay que llamarla **despues** de `Servo_Config()` para todos los servos: la primera trama ya sale con la posicion configurada.
 		
 **Servo_Config(int num, long min, long max, int vel, short es)**: Configura el servo  
 		num: numero del servo que estamos configurando (entre 0 y NUM_SERVOS-1)  
 		min: valor minimo para el servo (en uS)  
-		max: valor maximo para el servo (en uS)  
+		max: valor maximo para el servo (en uS). Puede ser menor que min (rango invertido, por ejemplo para que las funciones _Pot muevan el servo al reves)  
 		vel: (control indirecto) velocidad a la que se mueve (de 0 a 7)  
 		es: (control indirecto) EnergySave activo o no
 
@@ -144,7 +146,7 @@ Servo[num]
 		num: dice a que servo va dirigido  
 		en: dice si lo activamos (true) o desactivamos (false)
 
-**Servo_Mover(int num, long pos)**: cambia el servo de posicion. Asumimos que los valores que nos dan estan dentro de los rangos admitidos.  
+**Servo_Mover(int num, long pos)**: cambia el servo de posicion. La posicion se recorta a los limites min y max del servo, asi que nunca sale un pulso fuera de su rango.  
 		num: dice a que servo va dirigido  
 		pos: dice la posicion del servo a la que queremos ir
 
@@ -188,6 +190,23 @@ X = (2500 - 500) * 256 / 255 + 500 = 2507.84 -> 2508
 ## RECURSOS USADOS
 
 Necesita el **Timer1** y el modulo **CCP1** para funcionar
+
+La ISR de Timer1 recarga el timer sumando lo que ya ha contado, asi que la
+latencia de la interrupcion no alarga la trama: en un PIC16F1825 a 32 MHz se
+miden 20,07 ms de periodo y pulsos de 1004 / 2007 uS para 1000 / 2000, que es
+lo que da el oscilador interno de esa placa (un 0,3 % lento).
+
+## CAMBIOS (diciembre 2026)
+
+Probado en placa (16F1825 a 32 MHz, analizador logico):
+
+- Con 2 o 3 servos, `Servo_Refresh_Pos()` escribia en la RAM que hay detras de `Servo[]`. Ahora recorre solo `NUM_SERVOS`.
+- `Servo_Mover()` dejaba pasar posiciones fuera de min/max (pulsos de 3 ms con max 2000). Ahora las recorta, tambien en rangos invertidos.
+- La posicion se escribe sin que la ISR pueda leer un valor a medias.
+- Periodo de 20,094 ms -> 20,070 ms (recarga de Timer1 sin perder la latencia).
+- `Servo_init()` arranca con el servo 0 y el CCP en la escala correcta.
+- Comprobaciones nuevas al compilar (`NUM_SERVOS`, pines, `TIEMPO_ENERGY_SAVE` entre 20 y 5100 ms).
+- Se quitan los `#warning` de desarrollo y los defines que no se usaban (`T_T1`, `SERVO_REFRESH`, `SERVO_MIN`, `SERVO_MAX`, `SERVO_DEF1`, `SERVO_DEF2`), que estaban en la escala del timer y no en uS.
 
 
 ## EJEMPLO CONTROL DIRECTO
