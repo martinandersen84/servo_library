@@ -138,7 +138,7 @@ Servo[num]
 **Servo_Config(int num, long min, long max, int vel, short es)**: Configura el servo  
 		num: numero del servo que estamos configurando (entre 0 y NUM_SERVOS-1)  
 		min: valor minimo para el servo (en uS)  
-		max: valor maximo para el servo (en uS). Puede ser menor que min (rango invertido, por ejemplo para que las funciones _Pot muevan el servo al reves)  
+		max: valor maximo para el servo (en uS). Puede ser menor que min; el recorte de Servo_Mover() lo tiene en cuenta  
 		vel: (control indirecto) velocidad a la que se mueve (de 0 a 7)  
 		es: (control indirecto) EnergySave activo o no
 
@@ -146,7 +146,7 @@ Servo[num]
 		num: dice a que servo va dirigido  
 		en: dice si lo activamos (true) o desactivamos (false)
 
-**Servo_Mover(int num, long pos)**: cambia el servo de posicion. La posicion se recorta a los limites min y max del servo, asi que nunca sale un pulso fuera de su rango.  
+**Servo_Mover(int num, long pos)**: cambia el servo de posicion. En control indirecto la posicion se recorta a los limites min y max del servo, asi que nunca sale un pulso fuera de su rango. En control directo no se comprueba (para que la rutina sea minima): el valor tiene que estar dentro de los limites.  
 		num: dice a que servo va dirigido  
 		pos: dice la posicion del servo a la que queremos ir
 
@@ -193,7 +193,7 @@ Necesita el **Timer1** y el modulo **CCP1** para funcionar
 
 La ISR de Timer1 recarga el timer sumando lo que ya ha contado, asi que la
 latencia de la interrupcion no alarga la trama: en un PIC16F1825 a 32 MHz se
-miden 20,07 ms de periodo y pulsos de 1004 / 2007 uS para 1000 / 2000, que es
+miden 20,056 ms de periodo y pulsos de 1000 / 2003 uS para 1000 / 2000, que es
 lo que da el oscilador interno de esa placa (un 0,3 % lento).
 
 ## CAMBIOS (diciembre 2026)
@@ -201,9 +201,10 @@ lo que da el oscilador interno de esa placa (un 0,3 % lento).
 Probado en placa (16F1825 a 32 MHz, analizador logico):
 
 - Con 2 o 3 servos, `Servo_Refresh_Pos()` escribia en la RAM que hay detras de `Servo[]`. Ahora recorre solo `NUM_SERVOS`.
-- `Servo_Mover()` dejaba pasar posiciones fuera de min/max (pulsos de 3 ms con max 2000). Ahora las recorta, tambien en rangos invertidos.
+- En control indirecto, `Servo_Mover()` dejaba pasar posiciones fuera de min/max (pulsos de 3 ms con max 2000), aunque el codigo decia que se comprobaba. Ahora las recorta, tambien en rangos invertidos. En control directo sigue sin comprobarse, como estaba documentado.
+- Con un servo se accede directo a `Servo[0]` y con varios por puntero: el control indirecto ocupa menos ROM que antes (754 -> 558 palabras con 1 servo, unas 375 menos con 2 a 4). En control directo queda igual con 1 servo y +23 palabras con 4 (arranque limpio y recarga precisa del timer).
 - La posicion se escribe sin que la ISR pueda leer un valor a medias.
-- Periodo de 20,094 ms -> 20,070 ms (recarga de Timer1 sin perder la latencia).
+- Periodo de 20,094 ms -> 20,056 ms (recarga de Timer1 sin perder la latencia).
 - `Servo_init()` arranca con el servo 0 y el CCP en la escala correcta.
 - Comprobaciones nuevas al compilar (`NUM_SERVOS`, pines, `TIEMPO_ENERGY_SAVE` entre 20 y 5100 ms).
 - Se quitan los `#warning` de desarrollo y los defines que no se usaban (`T_T1`, `SERVO_REFRESH`, `SERVO_MIN`, `SERVO_MAX`, `SERVO_DEF1`, `SERVO_DEF2`), que estaban en la escala del timer y no en uS.

@@ -164,6 +164,22 @@ int ServoFrame = 0;				//variable para saber que servo estamos controlando
 servo_t Servo[NUM_SERVOS];		//crea la variable de servos
 
 /* MACROS */
+#byte SERVO_TMR1L	= getenv("SFR:TMR1L")
+
+//Acceso a un servo. Con un solo servo el indice es siempre 0 y el compilador
+//accede directo a Servo[0]; con varios se usa un puntero, que sale mas corto
+//que calcular Servo[num] en cada acceso.
+#if NUM_SERVOS == 1
+#define SERVO_SEL(n)
+#define SV					Servo[0]
+#else
+#define SERVO_SEL(n)		servo_t *sp = &Servo[n]
+#define SV					(*sp)
+#endif
+
+//Escribe la posicion (16 bits) sin que TIMER1_isr pueda leerla a medias
+#define SERVO_SET_POS(dst, val)	{ disable_interrupts(INT_TIMER1); dst = val; enable_interrupts(INT_TIMER1); }
+
 #ifdef SERVO_INVERT_SIGNAL
 #define SERVO_SIGNAL_HIGH(x)	output_low(x)
 #define SERVO_SIGNAL_LOW(x)		output_high(x)

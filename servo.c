@@ -16,8 +16,9 @@ void TIMER1_isr(void) {
 short ServoOutOfRange = FALSE;
 	
 	//reinicia el timer sumando lo que ya ha contado desde el desbordamiento, asi
-	//la latencia de la interrupcion no alarga la ranura
-	set_timer1(get_timer1() + (CERO_TIMER1 + SERVO_T1_AJUSTE));
+	//la latencia de la interrupcion no alarga la ranura. Al entrar aqui el timer
+	//lleva pocos ticks (menos de 256), basta con el byte bajo.
+	set_timer1((CERO_TIMER1 + SERVO_T1_AJUSTE) + SERVO_TMR1L);
 	
 	switch(ServoFrame){
 		case(0):
@@ -112,41 +113,6 @@ void CCP1_isr(void){
 
 /* RUTINAS */
 
-/*
- * Escribe la posicion de un servo sin que la interrupcion de Timer1 pueda leer
- * el valor a medias (es de 16 bits y la ISR lo usa para cargar el CCP)
- */
-void Servo_SetPos(int num, long pos){
-short en = interrupt_enabled(INT_TIMER1);
-
-	disable_interrupts(INT_TIMER1);
-	Servo[num].pos = pos;
-	if(en)
-		enable_interrupts(INT_TIMER1);
-}
-
-/*
- * Recorta una posicion a los limites del servo. Admite rangos invertidos
- * (min > max), que se usan para que _Pot mueva el servo al reves.
- */
-long Servo_Limitar(int num, long pos){
-long lo, hi;
-
-	if(Servo[num].min <= Servo[num].max){
-		lo = Servo[num].min;
-		hi = Servo[num].max;
-	}
-	else{
-		lo = Servo[num].max;
-		hi = Servo[num].min;
-	}
-	if(pos < lo)
-		return lo;
-	if(pos > hi)
-		return hi;
-	return pos;
-}
-
 /* 
  * Configura el timer1 para que tenga ticks de 1uS
  * Habilita las interrupciones
@@ -193,27 +159,27 @@ void Servo_init(void){
 #ifdef SERVO_DIRECT_POSITION
 void Servo_Config(int num, long min, long max){
 	if(num >= NUM_SERVOS) return;
+	SERVO_SEL(num);
 	//de momento asumimos que el usuario ha configurado el TRIS de cada pin
-	Servo_SetPos(num, min);	//establece posicion actual
-	Servo[num].min = min;	//establece minimo
-	Servo[num].max = max;	//establece maximo
-	//Servo[num].enabled = TRUE;
+	SERVO_SET_POS(SV.pos, min);	//establece posicion actual
+	SV.min = min;	//establece minimo
+	SV.max = max;	//establece maximo
 }
 #else
 void Servo_Config(int num, long min, long max, int vel, short es){
 	if(num >= NUM_SERVOS) return;
+	SERVO_SEL(num);
 	//de momento asumimos que el usuario ha configurado el TRIS de cada pin
-	Servo[num].vel = vel;	//establece velocidad
-	Servo[num].min = min;	//establece minimo
-	Servo[num].max = max;	//establece maximo
+	SV.vel = vel;	//establece velocidad
+	SV.min = min;	//establece minimo
+	SV.max = max;	//establece maximo
 
-	Servo_SetPos(num, min);	//establece posicion actual
-	Servo[num].fin = min;
-	Servo[num].ES = es;
-	Servo[num].contES = 0;
-	Servo[num].enabled = FALSE;
-	Servo[num].stop = TRUE;
-	//Servo[num].enabled = TRUE;
+	SERVO_SET_POS(SV.pos, min);	//establece posicion actual
+	SV.fin = min;
+	SV.ES = es;
+	SV.contES = 0;
+	SV.enabled = FALSE;
+	SV.stop = TRUE;
 }
 #endif
 
@@ -225,8 +191,9 @@ void Servo_Config(int num, long min, long max, int vel, short es){
  */
 void Servo_Active(int num, short en){
 	if(num >= NUM_SERVOS) return;
-	Servo[num].contES = 0;
-	Servo[num].enabled = en;
+	SERVO_SEL(num);
+	SV.contES = 0;
+	SV.enabled = en;
 }
 #endif
 
@@ -234,80 +201,106 @@ void Servo_Active(int num, short en){
  * POSICIONAMIENTO DE SERVOS
  * "num" dice a que servo va dirigido
  * "pos" dice la posicion del servo a la que queremos ir
- * La posicion se recorta a los limites min y max dados en Servo_Config()
- * 
- * Usa 23 de ROM
+ * -Para SERVO_DIRECT_POSITION asumimos que num y el valor que nos pasan estan
+ * dentro de los limites del servo (asi la rutina es minima)
+ * -Para SERVO_INDIRECT_POSITION la posicion se recorta a los limites min y max
+ * dados en Servo_Config() (tambien si min > max)
  */
-void Servo_Mover(int num, long pos){	
-	if(num >= NUM_SERVOS) return;
-	pos = Servo_Limitar(num, pos);
+void Servo_Mover(int num, long pos){
 #ifdef SERVO_DIRECT_POSITION
-	Servo_SetPos(num, pos);
+	SERVO_SET_POS(Servo[num].pos, pos);
 #else
-	Servo[num].fin = pos;
-	Servo[num].contES = 0;
-	Servo[num].enabled = TRUE;
+	long lo, hi;
 	
-	Servo[num].stop = FALSE;
+	if(num >= NUM_SERVOS) return;
+	SERVO_SEL(num);
 	
-	if(pos == Servo[num].min){
-		Servo[num].dirPos = S_MIN;
+	lo = SV.min;
+	hi = SV.max;
+	if(lo > hi){	//rango invertido
+		lo = SV.max;
+		hi = SV.min;
 	}
-	else if(pos == Servo[num].max){
-		Servo[num].dirPos = S_MAX;
+	if(pos < lo)
+		pos = lo;
+	else if(pos > hi)
+		pos = hi;
+	
+	SV.fin = pos;
+	SV.contES = 0;
+	SV.enabled = TRUE;
+	
+	SV.stop = FALSE;
+	
+	if(pos == SV.min){
+		SV.dirPos = S_MIN;
+	}
+	else if(pos == SV.max){
+		SV.dirPos = S_MAX;
 	}
 #endif
 }
 
 #ifdef SERVO_INDIRECT_POSITION
 /*
- * ACTUALIZA POSICIONES DE SERVOS
- * esta rutina hay que llamarla constantemente desde el main
- * para que actualice los valores de los servos
- * 
- * Usa 
+ * Avanza la posicion de un servo un paso hacia su posicion final.
+ * Es el cuerpo comun de Servo_Refresh_Pos(); con un solo servo SV es Servo[0]
+ * y el compilador accede directo, sin calcular el indice.
  */
-void Servo_Refresh_Pos(void){
-int x;
+#inline
+void Servo_Paso(int num){
 long pos;
+	SERVO_SEL(num);
 	
-	if(flagServoRefresh == TRUE){
-		flagServoRefresh = FALSE;
-		
-		//aumenta la posicion en los servos que estan activos
-		for(x=0;x<NUM_SERVOS;x++){
-			if(Servo[x].enabled == TRUE){
-				pos = Servo[x].pos;
-				/* estamos incrementando pos */
-				if(pos < Servo[x].fin){
-					pos = pos + ServoVel[Servo[x].vel];
-					//si nos pasamos
-					if(pos > Servo[x].fin){
-						pos = Servo[x].fin;
-					}
-					Servo_SetPos(x, pos);
-				}
-				/* estamos disminuyendo pos */
-				else if(pos > Servo[x].fin){
-					pos = pos - ServoVel[Servo[x].vel];
-					//si nos pasamos (o la resta da la vuelta por debajo de 0)
-					if((pos < Servo[x].fin) || (pos > Servo[x].pos)){
-						pos = Servo[x].fin;
-					}
-					Servo_SetPos(x, pos);
-				}
-				/* hemos llegado al final*/
-				else{	//servo[x].pos == servo[x].fin
-					Servo[x].stop = TRUE;
-					//solo usamos el contador si EnergySave esta activado
-					if(Servo[x].ES == TRUE){
-						if(++Servo[x].contES == VUELTAS_ENERGY_SAVE){
-							Servo[x].enabled = FALSE;
-						}
-					}
+	if(SV.enabled == TRUE){
+		pos = SV.pos;
+		/* estamos incrementando pos */
+		if(pos < SV.fin){
+			pos = pos + ServoVel[SV.vel];
+			//si nos pasamos
+			if(pos > SV.fin){
+				pos = SV.fin;
+			}
+			SERVO_SET_POS(SV.pos, pos);
+		}
+		/* estamos disminuyendo pos */
+		else if(pos > SV.fin){
+			pos = pos - ServoVel[SV.vel];
+			//si nos pasamos (o la resta da la vuelta por debajo de 0)
+			if((pos < SV.fin) || (pos > SV.pos)){
+				pos = SV.fin;
+			}
+			SERVO_SET_POS(SV.pos, pos);
+		}
+		/* hemos llegado al final*/
+		else{	//pos == fin
+			SV.stop = TRUE;
+			//solo usamos el contador si EnergySave esta activado
+			if(SV.ES == TRUE){
+				if(++SV.contES == VUELTAS_ENERGY_SAVE){
+					SV.enabled = FALSE;
 				}
 			}
 		}
+	}
+}
+
+/*
+ * ACTUALIZA POSICIONES DE SERVOS
+ * esta rutina hay que llamarla constantemente desde el main
+ * para que actualice los valores de los servos
+ */
+void Servo_Refresh_Pos(void){
+	if(flagServoRefresh == TRUE){
+		flagServoRefresh = FALSE;
+#if NUM_SERVOS == 1
+		Servo_Paso(0);
+#else
+		int x;
+		for(x=0;x<NUM_SERVOS;x++){
+			Servo_Paso(x);
+		}
+#endif
 	}
 }
 #endif
