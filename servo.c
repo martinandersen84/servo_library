@@ -139,7 +139,14 @@ void Servo_init(void){
 	ServoFrame = 0;
 	CCP_1 = CERO_CCP + Servo[0].pos;
 	set_timer1(0xFFF0);				//desborda enseguida
-	setup_ccp1(CCP_COMPARE_INT);	//configura CCP
+#ifdef CCP_COMPARE_INT
+	setup_ccp1(CCP_COMPARE_INT);	//configura CCP (solo interrupcion)
+#else
+	//CCP de las familias con PPS (16F152xx/153xx/183xx): no hay modo de solo
+	//interrupcion. El pulso de salida no llega a ningun pin mientras no se le
+	//asigne uno con #pin_select, y este modo no reinicia Timer1.
+	setup_ccp1(CCP_COMPARE_PULSE);
+#endif
 	clear_interrupt(INT_CCP1);
 	clear_interrupt(INT_TIMER1);
 	
