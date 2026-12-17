@@ -12,7 +12,7 @@
  */
 #int_TIMER1 //timer control de servo
 void TIMER1_isr(void) {
-//Configurado para 1 tick cada 1 uS
+//Configurado para 1 tick cada 1 uS (3 ticks por uS a 12, 24 y 48MHz)
 	
 	//reinicia el timer sumando lo que ya ha contado desde el desbordamiento, asi
 	//la latencia de la interrupcion no alarga la ranura. Al entrar aqui el timer
@@ -29,9 +29,9 @@ void TIMER1_isr(void) {
 	#else
 			output_bit(SERVO1_PIN, SERVO_ENABLED(0));
 	#endif
-			CCP_1 = CERO_CCP + Servo[0].pos;
+			CCP_1 = CERO_CCP + SERVO_US_A_TICKS(Servo[0].pos);
 #else
-			CCP_1 = CERO_CCP + SERVO_POS_MAX;
+			CCP_1 = CERO_CCP + SERVO_US_A_TICKS(SERVO_POS_MAX);
 #endif
 			break;
 		case(1):
@@ -41,9 +41,9 @@ void TIMER1_isr(void) {
 	#else
 			output_bit(SERVO2_PIN, SERVO_ENABLED(1));
 	#endif
-			CCP_1 = CERO_CCP + Servo[1].pos;
+			CCP_1 = CERO_CCP + SERVO_US_A_TICKS(Servo[1].pos);
 #else
-			CCP_1 = CERO_CCP + SERVO_POS_MAX;
+			CCP_1 = CERO_CCP + SERVO_US_A_TICKS(SERVO_POS_MAX);
 #endif
 			break;
 		case(2):
@@ -53,9 +53,9 @@ void TIMER1_isr(void) {
 	#else
 			output_bit(SERVO3_PIN, SERVO_ENABLED(2));
 	#endif
-			CCP_1 = CERO_CCP + Servo[2].pos;
+			CCP_1 = CERO_CCP + SERVO_US_A_TICKS(Servo[2].pos);
 #else
-			CCP_1 = CERO_CCP + SERVO_POS_MAX;
+			CCP_1 = CERO_CCP + SERVO_US_A_TICKS(SERVO_POS_MAX);
 #endif
 			break;
 		case(3):
@@ -65,9 +65,9 @@ void TIMER1_isr(void) {
 	#else
 			output_bit(SERVO4_PIN, SERVO_ENABLED(3));
 	#endif
-			CCP_1 = CERO_CCP + Servo[3].pos;
+			CCP_1 = CERO_CCP + SERVO_US_A_TICKS(Servo[3].pos);
 #else
-			CCP_1 = CERO_CCP + SERVO_POS_MAX;
+			CCP_1 = CERO_CCP + SERVO_US_A_TICKS(SERVO_POS_MAX);
 #endif
 			flagServoRefresh = TRUE;
 			break;
@@ -114,7 +114,7 @@ void CCP1_isr(void){
 /* RUTINAS */
 
 /* 
- * Configura el timer1 para que tenga ticks de 1uS
+ * Configura el timer1 para que tenga ticks de 1uS (3 ticks por uS a 12, 24 y 48MHz)
  * Habilita las interrupciones
  * Hay que llamarla despues de Servo_Config() para todos los servos
  * 
@@ -122,22 +122,20 @@ void CCP1_isr(void){
  */ 
 void Servo_init(void){
 //timer1 config
-#if getenv("CLOCK") == 4000000
-	setup_timer_1(T1_INTERNAL|T1_DIV_BY_1);		
-#elif getenv("CLOCK") == 8000000
+#if SERVO_T1_DIV == 1
+	setup_timer_1(T1_INTERNAL|T1_DIV_BY_1);
+#elif SERVO_T1_DIV == 2
 	setup_timer_1(T1_INTERNAL|T1_DIV_BY_2);
-#elif getenv("CLOCK") == 16000000
+#elif SERVO_T1_DIV == 4
 	setup_timer_1(T1_INTERNAL|T1_DIV_BY_4);
-#elif getenv("CLOCK") == 32000000
-	setup_timer_1(T1_INTERNAL|T1_DIV_BY_8);
 #else
-	#ERROR La velocidad del PIC debe ser de 4, 8, 16 o 32Mhz
+	setup_timer_1(T1_INTERNAL|T1_DIV_BY_8);
 #endif
 	
 	//La primera trama empieza con el desbordamiento de Timer1 (servo 0). El CCP
 	//se carga ya en la escala del timer para que no salte antes de tiempo.
 	ServoFrame = 0;
-	CCP_1 = CERO_CCP + Servo[0].pos;
+	CCP_1 = CERO_CCP + SERVO_US_A_TICKS(Servo[0].pos);
 	set_timer1(0xFFF0);				//desborda enseguida
 #ifdef CCP_COMPARE_INT
 	setup_ccp1(CCP_COMPARE_INT);	//configura CCP (solo interrupcion)

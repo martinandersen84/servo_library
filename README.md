@@ -209,6 +209,7 @@ Probado en placa (16F1825 a 4, 8, 16 y 32 MHz, analizador logico): 1 servo con a
 - `Servo_init()` arranca con el servo 0 y el CCP en la escala correcta.
 - La interrupcion carga cada servo con un indice fijo, sin multiplicar: CCS ya no desactiva las interrupciones mientras el programa multiplica (aviso @MUL88), que podia retrasar el pulso unos uS. Ademas ocupa de 4 a 42 palabras menos.
 - Compila tambien en las familias con PPS (16F152xx/153xx/183xx), que no tienen `CCP_COMPARE_INT`.
+- Relojes de 12, 24 y 48 MHz (los de los PIC con USB): Timer1 va a 3 ticks por uS y las posiciones se pasan a ticks al cargar el CCP (x3 con sumas, sin multiplicar). Medido en el simulador de MPLAB X con un PIC18F24K50 a 12, 24 y 48 MHz: pulsos de 1000 a 2500 uS con +0 a +0,7 uS, periodo de 20,000 ms, y el pin del CCP (RC2) no se mueve. Los retrasos de las interrupciones del PIC18 tienen sus propias constantes. Sin probar en placa.
 - Comprobaciones nuevas al compilar (`NUM_SERVOS`, pines, `TIEMPO_ENERGY_SAVE` entre 20 y 5100 ms).
 - Se quitan los `#warning` de desarrollo y los defines que no se usaban (`T_T1`, `SERVO_REFRESH`, `SERVO_MIN`, `SERVO_MAX`, `SERVO_DEF1`, `SERVO_DEF2`), que estaban en la escala del timer y no en uS.
 

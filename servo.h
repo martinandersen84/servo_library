@@ -97,17 +97,50 @@
 #define SERVO_POS2			1700	//posicion2 por defecto
 #endif
 
-//Timer1 desborda 65536 - CERO_TIMER1 ticks (de 1uS) despues de cargarlo: 5000uS por ranura
-#define CERO_TIMER1			(65536 - (SERVO_PERIOD / MAX_SERVOS))
+//Escala de Timer1: con 4, 8, 16 y 32MHz va a 1 tick por uS; con 12, 24 y 48MHz
+//(los relojes de los PIC con USB) a 3 ticks por uS. Las posiciones se guardan
+//siempre en uS y se pasan a ticks al cargar el CCP.
+#if (getenv("CLOCK") == 4000000) || (getenv("CLOCK") == 12000000)
+	#define SERVO_T1_DIV	1
+#elif (getenv("CLOCK") == 8000000) || (getenv("CLOCK") == 24000000)
+	#define SERVO_T1_DIV	2
+#elif (getenv("CLOCK") == 16000000) || (getenv("CLOCK") == 48000000)
+	#define SERVO_T1_DIV	4
+#elif getenv("CLOCK") == 32000000
+	#define SERVO_T1_DIV	8
+#else
+	#ERROR "La velocidad del PIC debe ser de 4, 8, 12, 16, 24, 32 o 48MHz"
+#endif
 
-//Entre leer Timer1 y volver a escribirlo en TIMER1_isr pasan unas 29 instrucciones
-//(CCS 5.118), y al escribirlo se pierde lo acumulado en el prescaler. Se compensa
-//con el equivalente a 32 instrucciones en ticks de Timer1: 4 a 32MHz, 32 a 4MHz.
-#define SERVO_T1_AJUSTE		(128000000 / getenv("CLOCK"))
-//El pin sube en TIMER1_isr unas 26 instrucciones despues del desbordamiento y
-//baja en CCP1_isr casi sin retraso: el CCP se retrasa lo mismo para que el pulso
-//dure lo pedido (26 ticks a 4MHz, 3 a 32MHz; medido en placa con CCS 5.118).
-#define CERO_CCP			(CERO_TIMER1 + (104000000 / getenv("CLOCK")))
+#if (getenv("CLOCK") == 12000000) || (getenv("CLOCK") == 24000000) || (getenv("CLOCK") == 48000000)
+	#define SERVO_TICKS_US		3
+	#define SERVO_US_A_TICKS(us)	((us) + ((us) << 1))	//x3 sin multiplicar
+#else
+	#define SERVO_TICKS_US		1
+	#define SERVO_US_A_TICKS(us)	(us)
+#endif
+
+//Timer1 desborda 65536 - CERO_TIMER1 ticks despues de cargarlo: 5000uS por ranura
+#define CERO_TIMER1			(65536 - (SERVO_PERIOD / MAX_SERVOS) * SERVO_TICKS_US)
+
+//Retrasos de las interrupciones, en instrucciones (CCS 5.118):
+//- SERVO_INSTR_T1: entre leer Timer1 y volver a escribirlo en TIMER1_isr pasan
+//  unas 29 instrucciones en PIC16, y al escribirlo se pierde lo acumulado en el
+//  prescaler. Se compensa con el equivalente a 32 instrucciones en ticks.
+//- SERVO_INSTR_CCP: el pin sube en TIMER1_isr unas 26 instrucciones despues del
+//  desbordamiento y baja en CCP1_isr casi sin retraso: el CCP se retrasa lo mismo
+//  para que el pulso dure lo pedido.
+//PIC16 medido en placa (16F1825); PIC18 medido en el simulador de MPLAB X
+//(18F24K50 a 12, 24 y 48MHz): pulsos de 1000-2500uS con +0/+0,7uS y 20,000mS.
+#if getenv("BITS_PER_INSTRUCTION") == 16	//PIC18
+	#define SERVO_INSTR_T1		12
+	#define SERVO_INSTR_CCP		12
+#else
+	#define SERVO_INSTR_T1		32
+	#define SERVO_INSTR_CCP		26
+#endif
+#define SERVO_T1_AJUSTE		(SERVO_INSTR_T1 / SERVO_T1_DIV)
+#define CERO_CCP			(CERO_TIMER1 + SERVO_INSTR_CCP / SERVO_T1_DIV)
 
 //Calculos ADC/POT -> Posicion servo
 #define RANGO_SERVOS		(signed int32)(SERVO_POS_MAX - SERVO_POS_MIN)
