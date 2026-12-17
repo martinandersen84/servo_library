@@ -104,6 +104,10 @@
 //(CCS 5.118), y al escribirlo se pierde lo acumulado en el prescaler. Se compensa
 //con el equivalente a 32 instrucciones en ticks de Timer1: 4 a 32MHz, 32 a 4MHz.
 #define SERVO_T1_AJUSTE		(128000000 / getenv("CLOCK"))
+//El pin sube en TIMER1_isr unas 26 instrucciones despues del desbordamiento y
+//baja en CCP1_isr casi sin retraso: el CCP se retrasa lo mismo para que el pulso
+//dure lo pedido (26 ticks a 4MHz, 3 a 32MHz; medido en placa con CCS 5.118).
+#define CERO_CCP			(CERO_TIMER1 + (104000000 / getenv("CLOCK")))
 
 //Calculos ADC/POT -> Posicion servo
 #define RANGO_SERVOS		(signed int32)(SERVO_POS_MAX - SERVO_POS_MIN)

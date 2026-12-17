@@ -198,13 +198,14 @@ lo que da el oscilador interno de esa placa (un 0,3 % lento).
 
 ## CAMBIOS (diciembre 2026)
 
-Probado en placa (16F1825 a 32 MHz, analizador logico):
+Probado en placa (16F1825 a 4, 8, 16 y 32 MHz, analizador logico): 1 servo con ahorro de energia (deja de enviar pulsos 1 s despues de llegar), 2 y 3 servos en control indirecto (rampas, `Servo_Active()`, `Servo_Mover_Pot()` y `Servo_Mover_Pot_Small()`) y 3 servos en control directo.
 
 - Con 2 o 3 servos, `Servo_Refresh_Pos()` escribia en la RAM que hay detras de `Servo[]`. Ahora recorre solo `NUM_SERVOS`.
 - En control indirecto, `Servo_Mover()` dejaba pasar posiciones fuera de min/max (pulsos de 3 ms con max 2000), aunque el codigo decia que se comprobaba. Ahora las recorta, tambien en rangos invertidos. En control directo sigue sin comprobarse, como estaba documentado.
 - Con un servo se accede directo a `Servo[0]` y con varios por puntero: el control indirecto ocupa menos ROM que antes (754 -> 558 palabras con 1 servo, unas 375 menos con 2 a 4). En control directo queda igual con 1 servo y +23 palabras con 4 (arranque limpio y recarga precisa del timer).
 - La posicion se escribe sin que la ISR pueda leer un valor a medias.
 - Periodo de 20,094 ms -> 20,056 ms (recarga de Timer1 sin perder la latencia).
+- El ancho del pulso ya no depende del reloj. Para pedir 1000 / 2000 uS, la version anterior daba 1034 / 2037 uS a 4 MHz; ahora da 1000 / 2002 a 4 MHz y 1003 / 2006 a 8, 16 y 32 MHz, que es el error del oscilador interno.
 - `Servo_init()` arranca con el servo 0 y el CCP en la escala correcta.
 - Comprobaciones nuevas al compilar (`NUM_SERVOS`, pines, `TIEMPO_ENERGY_SAVE` entre 20 y 5100 ms).
 - Se quitan los `#warning` de desarrollo y los defines que no se usaban (`T_T1`, `SERVO_REFRESH`, `SERVO_MIN`, `SERVO_MAX`, `SERVO_DEF1`, `SERVO_DEF2`), que estaban en la escala del timer y no en uS.

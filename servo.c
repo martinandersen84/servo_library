@@ -67,10 +67,10 @@ short ServoOutOfRange = FALSE;
 	}
 	
 	if(ServoOutOfRange == FALSE){
-		CCP_1 = CERO_TIMER1 + Servo[ServoFrame].pos;   //actualiza el CCP con el valor de posicion actual
+		CCP_1 = CERO_CCP + Servo[ServoFrame].pos;   //actualiza el CCP con el valor de posicion actual
 	}
 	else{
-		CCP_1 = CERO_TIMER1 + SERVO_POS_MAX;   //actualiza el CCP con un valor "cualquiera" de servo
+		CCP_1 = CERO_CCP + SERVO_POS_MAX;   //actualiza el CCP con un valor "cualquiera" de servo
 	}
 }
 
@@ -137,7 +137,7 @@ void Servo_init(void){
 	//La primera trama empieza con el desbordamiento de Timer1 (servo 0). El CCP
 	//se carga ya en la escala del timer para que no salte antes de tiempo.
 	ServoFrame = 0;
-	CCP_1 = CERO_TIMER1 + Servo[0].pos;
+	CCP_1 = CERO_CCP + Servo[0].pos;
 	set_timer1(0xFFF0);				//desborda enseguida
 	setup_ccp1(CCP_COMPARE_INT);	//configura CCP
 	clear_interrupt(INT_CCP1);
