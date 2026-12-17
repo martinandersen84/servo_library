@@ -13,13 +13,14 @@
 #int_TIMER1 //timer control de servo
 void TIMER1_isr(void) {
 //Configurado para 1 tick cada 1 uS
-short ServoOutOfRange = FALSE;
 	
 	//reinicia el timer sumando lo que ya ha contado desde el desbordamiento, asi
 	//la latencia de la interrupcion no alarga la ranura. Al entrar aqui el timer
 	//lleva pocos ticks (menos de 256), basta con el byte bajo.
 	set_timer1((CERO_TIMER1 + SERVO_T1_AJUSTE) + SERVO_TMR1L);
 	
+	//cada caso carga el CCP con su servo (indice fijo: sin multiplicar dentro
+	//de la interrupcion). Las ranuras sin servo usan un valor "cualquiera".
 	switch(ServoFrame){
 		case(0):
 #ifdef SERVO1_PIN
@@ -28,6 +29,9 @@ short ServoOutOfRange = FALSE;
 	#else
 			output_bit(SERVO1_PIN, SERVO_ENABLED(0));
 	#endif
+			CCP_1 = CERO_CCP + Servo[0].pos;
+#else
+			CCP_1 = CERO_CCP + SERVO_POS_MAX;
 #endif
 			break;
 		case(1):
@@ -37,8 +41,9 @@ short ServoOutOfRange = FALSE;
 	#else
 			output_bit(SERVO2_PIN, SERVO_ENABLED(1));
 	#endif
+			CCP_1 = CERO_CCP + Servo[1].pos;
 #else
-			ServoOutOfRange = TRUE;
+			CCP_1 = CERO_CCP + SERVO_POS_MAX;
 #endif
 			break;
 		case(2):
@@ -48,8 +53,9 @@ short ServoOutOfRange = FALSE;
 	#else
 			output_bit(SERVO3_PIN, SERVO_ENABLED(2));
 	#endif
+			CCP_1 = CERO_CCP + Servo[2].pos;
 #else
-			ServoOutOfRange = TRUE;
+			CCP_1 = CERO_CCP + SERVO_POS_MAX;
 #endif
 			break;
 		case(3):
@@ -59,18 +65,12 @@ short ServoOutOfRange = FALSE;
 	#else
 			output_bit(SERVO4_PIN, SERVO_ENABLED(3));
 	#endif
+			CCP_1 = CERO_CCP + Servo[3].pos;
 #else
-			ServoOutOfRange = TRUE;
+			CCP_1 = CERO_CCP + SERVO_POS_MAX;
 #endif
 			flagServoRefresh = TRUE;
 			break;
-	}
-	
-	if(ServoOutOfRange == FALSE){
-		CCP_1 = CERO_CCP + Servo[ServoFrame].pos;   //actualiza el CCP con el valor de posicion actual
-	}
-	else{
-		CCP_1 = CERO_CCP + SERVO_POS_MAX;   //actualiza el CCP con un valor "cualquiera" de servo
 	}
 }
 

@@ -207,6 +207,8 @@ Probado en placa (16F1825 a 4, 8, 16 y 32 MHz, analizador logico): 1 servo con a
 - Periodo de 20,094 ms -> 20,056 ms (recarga de Timer1 sin perder la latencia).
 - El ancho del pulso ya no depende del reloj. Para pedir 1000 / 2000 uS, la version anterior daba 1034 / 2037 uS a 4 MHz; ahora da 1000 / 2002 a 4 MHz y 1003 / 2006 a 8, 16 y 32 MHz, que es el error del oscilador interno.
 - `Servo_init()` arranca con el servo 0 y el CCP en la escala correcta.
+- La interrupcion carga cada servo con un indice fijo, sin multiplicar: CCS ya no desactiva las interrupciones mientras el programa multiplica (aviso @MUL88), que podia retrasar el pulso unos uS. Ademas ocupa de 4 a 42 palabras menos.
+- Compila tambien en las familias con PPS (16F152xx/153xx/183xx), que no tienen `CCP_COMPARE_INT`.
 - Comprobaciones nuevas al compilar (`NUM_SERVOS`, pines, `TIEMPO_ENERGY_SAVE` entre 20 y 5100 ms).
 - Se quitan los `#warning` de desarrollo y los defines que no se usaban (`T_T1`, `SERVO_REFRESH`, `SERVO_MIN`, `SERVO_MAX`, `SERVO_DEF1`, `SERVO_DEF2`), que estaban en la escala del timer y no en uS.
 
